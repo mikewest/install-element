@@ -1,0 +1,187 @@
+<pre class='metadata'>
+Title: The `install` Element
+Shortname: install-element
+Level: 1
+Status: w3c/UD
+Group: WICG
+Repository: wicg/install-element
+URL: https://wicg.github.io/install-element/
+Editor:
+    - Lia Hiscock, Microsoft
+    - Mike West, Google
+Abstract: A short description of your spec, one or two sentences.
+Abstract:
+    The `<install>` element allows users to provide a strong signal to user agents about their
+    desire to install an application. User agents can rely on this signal to initiate an
+    installation flow with the proper amount of friction.
+Complain About: accidental-2119 yes, missing-example-ids yes
+Markup Shorthands: markdown yes, css no
+</pre>
+<pre class="anchors">
+urlPrefix: https://html.spec.whatwg.org/; spec: HTML
+    type: element-attr; for: install;
+        text: global attributes; url: /multipage/dom.html#global-attributes
+</pre>
+
+Introduction {#intro}
+=====================
+
+Today, the process of distributing and acquiring web applications is both fragmented and limited
+in capability. Each user agent has created a set of entry points, some more discoverable and
+intuitive than others. Furthermore, because installation is limited to the current page only,
+developers and users must jump through even more hoops to create a functional acquisition
+pipeline for other sites.
+
+We can, to some extent, remedy this by introducing an entry point whose content and presentation
+is controlled by the user agent. This level of control over the information available to users when
+they made a decision to interact with the element means that the user agent can make plausible
+assumptions about users' contextual intent, and adjust the friction of any permissions UX it chooses
+to present accordingly.
+
+Examples {#examples}
+--------
+
+<div class="example" id="basic-same-page">
+    A web page can offer itself up for installation by embedding an <{install}> element with
+    with fallback content for browsers that lack support:
+V
+    <xmp>
+      <install>
+        [Some user-agent-specific description of a process the user can initiate to install
+         the application goes here]
+      </install>
+    </xmp>
+</div>
+
+The `install` Element {#element}
+=====================
+
+The <{install}> element provides an entrypoint to the installation flow for a given application.
+The presentation and content of the element is controlled by the user agent with the goal of
+ensuring user understanding of the implications of their interaction with the element, which in
+turn allows user agents to make better assumptions about user intent and tune any resulting
+installation UX accordingly.
+
+<pre class="elementdef">
+    Name: install
+    Categories:
+        * [=Flow content=].
+        * [=Phrasing content=].
+        * [=Interactive content=].
+        * [=Palpable content=].
+    Contexts: Where [=phrasing content=] is expected.
+    Content model: [=Flow content=].
+    Attributes: Global attributes
+    Accessibility: There certainly are some! We should write things about them.
+    DOM interfaces: HTMLInstallElement
+</pre>
+
+<pre class="idl">
+    interface HTMLInstallElement : HTMLElement {
+      [HTMLConstructor] constructor();
+    };
+    HTMLInstallElement implements PermissionStateElement;
+    HTMLInstallElement implements HiVizElement;
+</pre>
+
+
+The `PermissionStateElement` Mixin {#permissionstatemixin}
+----------------------------------
+
+In order to ensure that the <{install}> element correctly represents the ability of a given page to
+trigger an installation flow, and to represent the state of that flow back to the page, these
+elements implement a mixin that provides underlying infrastructure.
+
+<pre class="idl">
+  interface mixin PermissionStateElement {
+    readonly attribute PermissionState permissionStatus;
+
+    attribute EventHandler onpromptaction;
+    attribute EventHandler onpromptdismiss;
+  };
+</pre>
+
+### Permission State ### {#permissionstatemixin-state}
+
+Elements implementing the {{PermissionStateElement}} interface have an [=ordered set=] of
+[=policy-controlled features=]: <dfn for="PermissionStateElement">features</dfn>.
+
+<div algorithm="get permission state">
+To <dfn for="PermissionStateElement" export>get the permission state</dfn> for a
+{{PermissionStateElement}} (|element|):
+
+1.  Let |state| be {{PermissionState/granted}}.
+
+2.  [=set/For each=] |feature| in |element|'s |element|'s [=PermissionStateElement/features=]:
+
+    1.  Let |current| be the result of [=getting the current permission state=] for |feature|.
+
+    2.  If |current| is {{PermissionState/denied}}, return {{PermissionState/denied}}.
+
+    3.  If |current| is {{PermissionState/prompt}}, set |state| to {{PermissionState/prompt}}.
+
+3.  Return |state|.
+
+</div>
+
+The <dfn for="PermissionStateElement" attribute>permissionStatus</dfn> getter returns the result of
+[=PermissionStateElement/getting the permission state=] for [=this=].
+
+### Events ### {#permissionstatemixin-events}
+
+The following [=event handlers=] (and their corresponding [=event handler event types=]) must be
+supported, as [=event handler IDL attributes=], by all objects implementing the
+{{PermissionStateElement}} mixin:
+
+| [=Event handler=] | [=Event handler event type=] | Interface |
+|-------------------|------------------------------|-----------|
+| {{PermissionStateElement/onpromptaction}} | <dfn event for="PermissionStateElement">promptaction</dfn> | {{Event}} |
+| {{PermissionStateElement/onpromptdismiss}} | <dfn event for="PermissionStateElement">promptdismiss</dfn> | {{Event}} |
+
+<div algorithm="fire onpromptaction">
+To <dfn for="PermissionStateElement">fire `onpromptaction`</dfn> for a
+{{PermissionStateElement}} (|element|), [=fire an event=] named
+{{PermissionStateElement/promptaction}} at |element| with its {{Event/bubbles}} and
+{{Event/cancelable}} set to `true`.
+</div>
+
+<div algorithm="fire onpromptdismiss">
+To <dfn for="PermissionStateElement">fire `onpromptdismiss`</dfn> for a
+{{PermissionStateElement}} (|element|), [=fire an event=] named
+{{PermissionStateElement/promptdismiss}} at |element| with its {{Event/bubbles}} and
+{{Event/cancelable}} set to `true`.
+</div>
+
+
+The `HiVizElement` Mixin {#hivizmixin}
+------------------------
+
+In order to ensure that the user agent controlled content of an <{install}> element is visible to
+users, it seems helpful to ensure that it's not occluded by other elements or styled in a way that
+makes it hard to understand. The `HiVizElement` mixin defines a few of these constraints and
+provides some underlying infrastructure for the element itself to rely upon.
+
+<pre class="idl">
+  enum HiVizElementValidity {
+    "valid",
+    "subframe",
+    "unsuccessful-registration",
+    "recently-attached",
+    "intersection-changed",
+    "intersection-out-of-viewport-or-clipped",
+    "intersection-occluded-or-distorted",
+    "invalid-style",
+  };
+
+  interface mixin HiVizElement {
+    readonly attribute boolean isValid;
+    readonly attribute HiVizElementValidity invalidReason;
+
+    attribute EventHandler onvalidationstatuschange;
+  };
+</pre>
+
+Elements implementing the {{HiVizElement}} mixin maintain a representation of the element's current
+visibility by holding an
+<dfn for="HiVizElement">intersection observer</dfn> which is an {{IntersectionObserver}} and an
+<dfn for="HiVizElement">current intersection</dfn> which is a {{DOMRectReadOnly}}.
