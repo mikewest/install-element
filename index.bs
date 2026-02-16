@@ -44,11 +44,11 @@ Examples {#examples}
 <div class="example" id="basic-same-page">
     A web page can offer itself up for installation by embedding an <{install}> element with
     with fallback content for browsers that lack support:
-V
+
     <xmp>
       <install>
-        [Some user-agent-specific description of a process the user can initiate to install
-         the application goes here]
+        [Fallback content containing a user-agent-specific description of a process the user
+         can initiate to install the application goes here]
       </install>
     </xmp>
 </div>
@@ -71,6 +71,7 @@ installation UX accordingly.
         * [=Palpable content=].
     Contexts: Where [=phrasing content=] is expected.
     Content model: [=Flow content=].
+    Tag omission in text/html: Neither tag is omissible.
     Attributes: Global attributes
     Accessibility: There certainly are some! We should write things about them.
     DOM interfaces: HTMLInstallElement
@@ -79,13 +80,46 @@ installation UX accordingly.
 <pre class="idl">
     interface HTMLInstallElement : HTMLElement {
       [HTMLConstructor] constructor();
+
+      [CEReactions, ReflectURL] attribute USVString installUrl;
+      [CEReactions, Reflect] attribute USVString manifestId;
     };
-    HTMLInstallElement implements PermissionStateElement;
+    HTMLInstallElement implements CapabilityStateObserver;
     HTMLInstallElement implements HiVizElement;
 </pre>
 
+<dl dfn-type="element-attr" dfn-for="install">
+    :   <dfn>installurl</dfn>
+    ::  Specifies the URL of a document which should be installed. If this attribute is not present,
+        the <{install}> element will target the current page.
+        
+        ISSUE(WICG/install-element#5): The `installurl` attribute specifies the URL of a document
+        which should be installed, not its manifest. Specifying a manifest's URL could avoid some
+        overhead (as we otherwise need to request the page and render it to obtain the manifest
+        URL), but has some complexity around spoofing, service worker registration, URL freshness,
+        parsing, etc. described in the linked issue. Still, we may wish to support installation
+        from a manifest URL instead of, or in addition to, installation from a document's URL.
 
-The `PermissionStateElement` Mixin {#permissionstatemixin}
+    :   <dfn>manifestid</dfn>
+    ::  Specifies the computed ID of the document to install. If unspecified, the manifest
+        referenced by the document at <{install/installurl}> must have an ID specified.
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- TODO BELOW -->
+
+
+The `CapabilityStateObserver` Mixin {#capabilitystateobservermixin}
 ----------------------------------
 
 In order to ensure that the <{install}> element correctly represents the ability of a given page to
@@ -93,7 +127,7 @@ trigger an installation flow, and to represent the state of that flow back to th
 elements implement a mixin that provides underlying infrastructure.
 
 <pre class="idl">
-  interface mixin PermissionStateElement {
+  interface mixin CapabilityStateObserver {
     readonly attribute PermissionState permissionStatus;
 
     attribute EventHandler onpromptaction;
@@ -101,18 +135,18 @@ elements implement a mixin that provides underlying infrastructure.
   };
 </pre>
 
-### Permission State ### {#permissionstatemixin-state}
+### Capability State ### {#capabilitystateobservermixin-state}
 
-Elements implementing the {{PermissionStateElement}} interface have an [=ordered set=] of
-[=policy-controlled features=]: <dfn for="PermissionStateElement">features</dfn>.
+Elements implementing the {{CapabilityStateObserver}} interface have an [=ordered set=] of
+[=policy-controlled features=]: <dfn for="CapabilityStateObserver">features</dfn>.
 
 <div algorithm="get permission state">
-To <dfn for="PermissionStateElement" export>get the permission state</dfn> for a
-{{PermissionStateElement}} (|element|):
+To <dfn for="CapabilityStateObserver" export>get the permission state</dfn> for a
+{{CapabilityStateObserver}} (|element|):
 
 1.  Let |state| be {{PermissionState/granted}}.
 
-2.  [=set/For each=] |feature| in |element|'s |element|'s [=PermissionStateElement/features=]:
+2.  [=set/For each=] |feature| in |element|'s |element|'s [=CapabilityStateObserver/features=]:
 
     1.  Let |current| be the result of [=getting the current permission state=] for |feature|.
 
@@ -124,31 +158,31 @@ To <dfn for="PermissionStateElement" export>get the permission state</dfn> for a
 
 </div>
 
-The <dfn for="PermissionStateElement" attribute>permissionStatus</dfn> getter returns the result of
-[=PermissionStateElement/getting the permission state=] for [=this=].
+The <dfn for="CapabilityStateObserver" attribute>permissionStatus</dfn> getter returns the result of
+[=CapabilityStateObserver/getting the permission state=] for [=this=].
 
-### Events ### {#permissionstatemixin-events}
+### Events ### {#capabilitystateobservermixin-events}
 
 The following [=event handlers=] (and their corresponding [=event handler event types=]) must be
 supported, as [=event handler IDL attributes=], by all objects implementing the
-{{PermissionStateElement}} mixin:
+{{CapabilityStateObserver}} mixin:
 
 | [=Event handler=] | [=Event handler event type=] | Interface |
 |-------------------|------------------------------|-----------|
-| {{PermissionStateElement/onpromptaction}} | <dfn event for="PermissionStateElement">promptaction</dfn> | {{Event}} |
-| {{PermissionStateElement/onpromptdismiss}} | <dfn event for="PermissionStateElement">promptdismiss</dfn> | {{Event}} |
+| {{CapabilityStateObserver/onpromptaction}} | <dfn event for="CapabilityStateObserver">promptaction</dfn> | {{Event}} |
+| {{CapabilityStateObserver/onpromptdismiss}} | <dfn event for="CapabilityStateObserver">promptdismiss</dfn> | {{Event}} |
 
 <div algorithm="fire onpromptaction">
-To <dfn for="PermissionStateElement">fire `onpromptaction`</dfn> for a
-{{PermissionStateElement}} (|element|), [=fire an event=] named
-{{PermissionStateElement/promptaction}} at |element| with its {{Event/bubbles}} and
+To <dfn for="CapabilityStateObserver" export>fire `onpromptaction`</dfn> for a
+{{CapabilityStateObserver}} (|element|), [=fire an event=] named
+{{CapabilityStateObserver/promptaction}} at |element| with its {{Event/bubbles}} and
 {{Event/cancelable}} set to `true`.
 </div>
 
 <div algorithm="fire onpromptdismiss">
-To <dfn for="PermissionStateElement">fire `onpromptdismiss`</dfn> for a
-{{PermissionStateElement}} (|element|), [=fire an event=] named
-{{PermissionStateElement/promptdismiss}} at |element| with its {{Event/bubbles}} and
+To <dfn for="CapabilityStateObserver" export>fire `onpromptdismiss`</dfn> for a
+{{CapabilityStateObserver}} (|element|), [=fire an event=] named
+{{CapabilityStateObserver/promptdismiss}} at |element| with its {{Event/bubbles}} and
 {{Event/cancelable}} set to `true`.
 </div>
 
@@ -185,3 +219,7 @@ Elements implementing the {{HiVizElement}} mixin maintain a representation of th
 visibility by holding an
 <dfn for="HiVizElement">intersection observer</dfn> which is an {{IntersectionObserver}} and an
 <dfn for="HiVizElement">current intersection</dfn> which is a {{DOMRectReadOnly}}.
+
+[=HiVizElement/intersection observer=]
+
+[=HiVizElement/current intersection=]
